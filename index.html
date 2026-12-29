@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pengusir Hewan Asrama</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:420px;margin:auto;padding:20px;background:#f5f7f6;color:#1c2b25}
+label{display:block;margin:16px 0 6px}
+select,input,button{width:100%;box-sizing:border-box;font-size:16px}
+select,button{min-height:48px;border-radius:8px;border:1px solid #9aa8a1;padding:8px}
+button{margin-top:22px;background:#17694c;color:#fff;border:0}
+</style>
+</head>
+<body>
+<h1>Pengusir Hewan</h1>
+<label for="a">Hewan</label>
+<select id="a">
+<option value="12000,16000">Anjing</option>
+<option value="16000,20000">Tikus</option>
+<option value="80,300">Ular (perlu subwoofer)</option>
+</select>
+<label for="v">Volume</label>
+<input id="v" type="range" min="10" max="100" value="70">
+<label for="s">Lama bunyi (detik)</label>
+<select id="s"><option>4</option><option selected>8</option><option>16</option></select>
+<label for="p">Ulang otomatis</label>
+<select id="p">
+<option value="0">Sekali saja</option>
+<option value="30">Sekitar 30 detik</option>
+<option value="120">Sekitar 2 menit</option>
+<option value="300">Sekitar 5 menit</option>
+</select>
+<button id="go">Mulai</button>
+<p id="st" aria-live="polite">Siap.</p>
+<p><small>Alat eksperimen, bukan pelindung dari hewan agresif. Jauhkan dari telinga. Biarkan layar menyala.</small></p>
+<script>
+const $ = i => document.getElementById(i);
+let ctx, osc, gain, timer, on = false;
+
+function hush() {
+  if (!osc) return;
+  const t = ctx.currentTime;
+  gain.gain.cancelScheduledValues(t);
+  gain.gain.setValueAtTime(0, t);
+  osc.stop(t + 0.02);
+  osc = null;
+}
+function stop(msg) {
+  on = false;
+  clearTimeout(timer);
+  hush();
+  $('go').textContent = 'Mulai';
+  $('st').textContent = msg;
+}
+function burst() {
+  const [lo, hi] = $('a').value.split(',').map(Number);
+  const f = () => lo + Math.random() * (hi - lo);
+  const s = +$('s').value, v = $('v').value / 100;
+  let t = ctx.currentTime + 0.03;
+  const end = t + s;
+  osc = ctx.createOscillator();
+  gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  while (t < end - 0.1) {
+    const len = Math.min(0.15 + Math.random() * 0.5, end - t);
+    osc.frequency.setValueAtTime(f(), t);
+    osc.frequency.linearRampToValueAtTime(f(), t + len);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(v, t + 0.02);
+    gain.gain.setValueAtTime(v, t + len - 0.02);
+    gain.gain.linearRampToValueAtTime(0, t + len);
+    t += len + 0.04 + Math.random() * 0.2;
+  }
+  osc.start();
+  $('st').textContent = 'Sedang berbunyi.';
+  timer = setTimeout(() => {
+    hush();
+    const p = +$('p').value;
+    if (!p) return stop('Selesai.');
+    $('st').textContent = 'Menunggu bunyi berikutnya.';
+    timer = setTimeout(burst, p * 1000 * (0.7 + Math.random() * 0.6));
+  }, s * 1000 + 50);
+}
+$('go').onclick = () => {
+  if (on) return stop('Berhenti.');
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  on = true;
+  $('go').textContent = 'Berhenti';
+  burst();
+};
+['a', 'v', 's', 'p'].forEach(i => $(i).onchange = () => {
+  if (on) stop('Pengaturan diubah. Tekan Mulai lagi.');
+});
+</script>
+</body>
+</html>
